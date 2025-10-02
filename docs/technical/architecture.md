@@ -2,6 +2,22 @@
 
 Detailed technical architecture documentation for the Maharashtra Groundwater Monitoring System, including system design decisions, component interactions, data flow patterns, and scalability considerations.
 
+## 🔗 Documentation Navigation
+
+This technical architecture guide is part of the comprehensive Maharashtra-AquaAI documentation suite:
+
+- **[📚 Complete Documentation Hub](DOCS.md)** - Main documentation index and navigation
+- **[🎓 Academic Citation Guide](CITATION.md)** - Research citation formats and academic recognition
+- **[📰 Press Kit](PRESS-KIT.md)** - Media resources and technical background materials
+- **[🌟 Innovation Showcase](SHOWCASE.md)** - Technical breakthroughs highlighted in this architecture
+- **[🗺️ Development Roadmap](ROADMAP.md)** - Future architectural evolution and scaling plans
+
+**Related Technical Documentation:**
+- **[🏗️ Architecture Diagrams](docs/guides/ARCHITECTURE_DIAGRAMS.md)** - Visual architecture representations
+- **[⚡ Performance Optimization](docs/guides/PERFORMANCE_OPTIMIZATION_STRATEGY.md)** - Performance architecture details
+- **[🔒 Security Framework](docs/guides/SECURITY_PRIVACY_CONSIDERATIONS.md)** - Security architecture implementation
+- **[📊 Data Storage Strategy](docs/guides/DATA_STORAGE_STRATEGY.md)** - Data architecture deep-dive
+
 ## 📋 Table of Contents
 
 - [System Overview](#system-overview)

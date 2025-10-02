@@ -1,0 +1,201 @@
+version: 2
+updates:
+  # Python dependencies
+  - package-ecosystem: "pip"
+    directory: "/python-pipeline"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+    open-pull-requests-limit: 10
+    reviewers:
+      - "[your-github-username]"
+    assignees:
+      - "[your-github-username]"
+    commit-message:
+      prefix: "deps"
+      include: "scope"
+    labels:
+      - "dependencies"
+      - "python"
+    ignore:
+      # Ignore major version updates for critical dependencies
+      - dependency-name: "tensorflow"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "torch"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "scikit-learn"
+        update-types: ["version-update:semver-major"]
+
+  # Frontend dependencies
+  - package-ecosystem: "npm"
+    directory: "/frontend"
+    schedule:
+      interval: "weekly"
+      day: "tuesday"
+      time: "09:00"
+    open-pull-requests-limit: 15
+    reviewers:
+      - "[your-github-username]"
+    assignees:
+      - "[your-github-username]"
+    commit-message:
+      prefix: "deps"
+      include: "scope"
+    labels:
+      - "dependencies"
+      - "javascript"
+    ignore:
+      # Ignore major version updates for React (handle manually)
+      - dependency-name: "react"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "react-dom"
+        update-types: ["version-update:semver-major"]
+
+  # GitHub Actions dependencies
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "wednesday"
+      time: "09:00"
+    open-pull-requests-limit: 5
+    reviewers:
+      - "[your-github-username]"
+    assignees:
+      - "[your-github-username]"
+    commit-message:
+      prefix: "ci"
+      include: "scope"
+    labels:
+      - "dependencies"
+      - "github-actions"
+
+  # Requirements.txt (root level)
+  - package-ecosystem: "pip"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "10:00"
+    open-pull-requests-limit: 5
+    reviewers:
+      - "[your-github-username]"
+    assignees:
+      - "[your-github-username]"
+    commit-message:
+      prefix: "deps"
+      include: "scope"
+    labels:
+      - "dependencies"
+      - "python"
+
+  # Python security updates (daily)
+  - package-ecosystem: "pip"
+    directory: "/python-pipeline"
+    schedule:
+      interval: "daily"
+      time: "06:00"
+    open-pull-requests-limit: 20
+    reviewers:
+      - "[your-github-username]"
+    assignees:
+      - "[your-github-username]"
+    commit-message:
+      prefix: "security"
+      include: "scope"
+    labels:
+      - "security"
+      - "dependencies"
+    vulnerability-alerts:
+      enabled: true
+
+  # Frontend security updates (daily)
+  - package-ecosystem: "npm"
+    directory: "/frontend"
+    schedule:
+      interval: "daily"
+      time: "06:00"
+    open-pull-requests-limit: 20
+    reviewers:
+      - "[your-github-username]"
+    assignees:
+      - "[your-github-username]"
+    commit-message:
+      prefix: "security"
+      include: "scope"
+    labels:
+      - "security"
+      - "dependencies"
+    vulnerability-alerts:
+      enabled: true
+
+  # Docker base image updates
+  - package-ecosystem: "docker"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "friday"
+      time: "09:00"
+    open-pull-requests-limit: 5
+    reviewers:
+      - "[your-github-username]"
+    assignees:
+      - "[your-github-username]"
+    commit-message:
+      prefix: "docker"
+      include: "scope"
+    labels:
+      - "docker"
+      - "dependencies"
+
+# Configuration for automated grouping of updates
+groups:
+  # Group Python data science packages
+  python-data-science:
+    patterns:
+      - "numpy"
+      - "pandas"
+      - "scipy"
+      - "matplotlib"
+      - "seaborn"
+      - "plotly"
+
+  # Group Python ML packages
+  python-ml:
+    patterns:
+      - "scikit-learn"
+      - "xgboost"
+      - "lightgbm"
+      - "catboost"
+
+  # Group testing packages
+  python-testing:
+    patterns:
+      - "pytest*"
+      - "coverage"
+      - "hypothesis"
+
+  # Group JavaScript testing packages
+  js-testing:
+    patterns:
+      - "jest"
+      - "testing-library/*"
+      - "cypress"
+
+  # Group JavaScript build tools
+  js-build-tools:
+    patterns:
+      - "webpack*"
+      - "vite"
+      - "rollup"
+      - "parcel"
+
+  # Group linting and formatting
+  linting-formatting:
+    patterns:
+      - "eslint*"
+      - "prettier"
+      - "black"
+      - "isort"
+      - "flake8"

@@ -4,6 +4,21 @@
 
 This document outlines the comprehensive security and privacy strategy for the Maharashtra groundwater monitoring system, designed for local-first operation with strict privacy constraints and no external API dependencies beyond Google Earth Engine.
 
+## 🔗 Documentation Navigation
+
+This security framework is part of the comprehensive Maharashtra-AquaAI documentation suite:
+
+- **[📚 Complete Documentation Hub](DOCS.md)** - Main documentation index and navigation
+- **[🎓 Academic Citation Guide](CITATION.md)** - Research citation formats for security research
+- **[📰 Press Kit](PRESS-KIT.md)** - Media resources for security announcements
+- **[🌟 Innovation Showcase](SHOWCASE.md)** - Security innovations and technical breakthroughs
+- **[🗺️ Development Roadmap](ROADMAP.md)** - Future security enhancements and compliance
+
+**Related Security Documentation:**
+- **[🏗️ System Architecture](docs/technical/architecture.md)** - Technical security implementation
+- **[⚡ Performance & Security](docs/guides/PERFORMANCE_OPTIMIZATION_STRATEGY.md)** - Security performance considerations
+- **[📊 Data Storage Security](docs/guides/DATA_STORAGE_STRATEGY.md)** - Secure data management
+
 ## Security Architecture Principles
 
 - **Local-First Security**: All sensitive data remains local

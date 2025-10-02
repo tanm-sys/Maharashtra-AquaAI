@@ -1,0 +1,158 @@
+# CODEOWNERS file for Maharashtra Groundwater Monitor
+# This file defines individuals or teams responsible for code in this repository
+
+# Global Owners - Have admin access and can review all changes
+* @your-github-username @project-maintainers
+
+# Project Core Team
+README.md @your-github-username @project-maintainers
+CITATION.md @your-github-username @research-team
+PRESS-KIT.md @your-github-username @communications-team
+DOCS.md @your-github-username @documentation-team
+
+# Frontend Components
+/frontend/ @frontend-team @your-github-username
+/frontend/src/components/ @frontend-team @ui-ux-team
+/frontend/src/services/ @frontend-team @backend-team
+/frontend/src/config/ @frontend-team @devops-team
+/frontend/src/styles/ @frontend-team @ui-ux-team
+
+# Python Pipeline - Core ML and Data Processing
+/python-pipeline/src/core/ @ml-team @data-team @your-github-username
+/python-pipeline/src/models/ @ml-team @research-team @your-github-username
+/python-pipeline/src/preprocessing/ @data-team @ml-team
+/python-pipeline/src/ingestion/ @data-team @backend-team
+/python-pipeline/src/storage/ @data-team @backend-team
+/python-pipeline/src/validation/ @data-team @qa-team
+/python-pipeline/src/explainability/ @ml-team @research-team @your-github-username
+
+# Risk Assessment Module
+/python-pipeline/src/risk/ @ml-team @research-team @policy-team @your-github-username
+
+# Google Earth Engine Scripts
+/gee-scripts/ @gee-team @ml-team @research-team @your-github-username
+
+# Documentation
+/docs/technical/ @documentation-team @architecture-team @your-github-username
+/docs/user/ @documentation-team @ui-ux-team @policy-team
+/docs/setup/ @documentation-team @devops-team @frontend-team
+/docs/guides/ @documentation-team @research-team @policy-team
+
+# Configuration Files
+.github/ @devops-team @your-github-username
+requirements.txt @devops-team @ml-team @data-team
+package.json @devops-team @frontend-team
+/frontend/package.json @frontend-team @devops-team
+
+# Test Files
+/tests/ @qa-team @ml-team @frontend-team @data-team
+/tests/python/ @qa-team @ml-team @data-team
+/tests/frontend/ @qa-team @frontend-team
+/tests/gee/ @qa-team @gee-team @ml-team
+
+# Data and Assets
+/data/ @data-team @research-team @your-github-username
+/data/models/ @ml-team @research-team @your-github-username
+/data/processed/ @data-team @ml-team
+/data/raw/ @data-team @research-team
+
+# Academic and Research Content
+/**/*.md @documentation-team @research-team
+/docs/**/*.md @documentation-team @research-team @policy-team
+
+# Security and Privacy
+/docs/guides/SECURITY_PRIVACY_CONSIDERATIONS.md @security-team @policy-team @your-github-username
+.github/workflows/ @devops-team @security-team @your-github-username
+
+# CI/CD and Automation
+.github/workflows/ci-cd.yml @devops-team @qa-team @your-github-username
+.github/workflows/release.yml @devops-team @your-github-username
+.github/workflows/documentation.yml @devops-team @documentation-team
+
+# Dependency Management
+.github/dependabot.yml @devops-team @security-team @your-github-username
+.github/FUNDING.yml @your-github-username @sponsorship-team
+
+# Issue Templates and PR Templates
+.github/ISSUE_TEMPLATE/ @community-team @your-github-username
+.github/PULL_REQUEST_TEMPLATE.md @community-team @qa-team @your-github-username
+
+# Teams and Responsibilities
+
+# @your-github-username - Project Lead & Principal Investigator
+# Overall project vision, research direction, and academic oversight
+
+# @project-maintainers - Core Maintenance Team
+# Critical infrastructure, security, and cross-cutting changes
+
+# @research-team - Research & Academic Team
+# ML models, data analysis, academic publications, research methodology
+
+# @ml-team - Machine Learning Team
+# Model development, training, validation, and optimization
+
+# @data-team - Data Engineering Team
+# Data pipelines, storage, processing, and quality assurance
+
+# @frontend-team - Frontend Development Team
+# User interface, user experience, and client-side functionality
+
+# @backend-team - Backend Development Team
+# API development, server-side logic, and integration
+
+# @devops-team - DevOps & Infrastructure Team
+# CI/CD, deployment, monitoring, and infrastructure management
+
+# @qa-team - Quality Assurance Team
+# Testing, validation, and quality control
+
+# @documentation-team - Documentation Team
+# User guides, API documentation, and technical writing
+
+# @ui-ux-team - User Interface/User Experience Team
+# Design, usability, and user experience optimization
+
+# @policy-team - Policy & Implementation Team
+# Government relations, policy integration, and stakeholder management
+
+# @security-team - Security Team
+# Security auditing, vulnerability management, and compliance
+
+# @community-team - Community Management Team
+# Open source community, contributor relations, and outreach
+
+# @communications-team - Communications Team
+# Press relations, marketing, and public relations
+
+# @sponsorship-team - Sponsorship Team
+# Fundraising, sponsor relations, and partnership development
+
+# @architecture-team - Architecture Team
+# System design, scalability, and technical architecture
+
+# @gee-team - Google Earth Engine Team
+# Satellite data processing, remote sensing, and geospatial analysis
+
+# Contact Information for Teams:
+# - Research & Academic: research@maharashtra-groundwater.org
+# - Technical Issues: tech@maharashtra-groundwater.org
+# - Policy & Government: policy@maharashtra-groundwater.org
+# - Media & Press: media@maharashtra-groundwater.org
+# - Sponsorship: sponsorship@maharashtra-groundwater.org
+
+# Code Review Requirements:
+# - Frontend changes: Require review from @frontend-team
+# - ML/Data Science changes: Require review from @ml-team and @research-team
+# - Security changes: Require review from @security-team
+# - Documentation changes: Require review from @documentation-team
+# - Infrastructure changes: Require review from @devops-team
+
+# Emergency Contacts:
+# For security vulnerabilities or critical issues, contact:
+# - Project Lead: [your-email]@maharashtra-groundwater.org
+# - Security Team: security@maharashtra-groundwater.org
+
+# Attribution and Credit:
+# This project is developed by a collaborative team of researchers,
+# developers, and domain experts. All contributions are valued and
+# properly attributed according to academic and open source standards.

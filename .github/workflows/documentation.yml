@@ -1,0 +1,252 @@
+name: Documentation Management
+
+on:
+  push:
+    branches: [ main, develop ]
+    paths:
+      - 'docs/**'
+      - '**.md'
+      - '.github/workflows/documentation.yml'
+  pull_request:
+    branches: [ main, develop ]
+    paths:
+      - 'docs/**'
+      - '**.md'
+
+env:
+  NODE_VERSION: '18.x'
+
+jobs:
+  # Documentation Linting and Validation
+  docs-lint:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: ${{ env.NODE_VERSION }}
+
+    - name: Install markdown linting tools
+      run: |
+        npm install -g markdownlint-cli
+        npm install -g markdown-link-check
+
+    - name: Lint markdown files
+      run: |
+        find docs/ -name "*.md" -exec markdownlint {} \;
+        find . -maxdepth 1 -name "*.md" -exec markdownlint {} \;
+
+    - name: Check for broken links
+      run: |
+        find docs/ -name "*.md" -exec markdown-link-check {} --progress --config .mlc_config.json \;
+        find . -maxdepth 1 -name "*.md" -exec markdown-link-check {} --progress --config .mlc_config.json \;
+
+  # Generate API Documentation
+  api-docs:
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push'
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Setup Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.9'
+
+    - name: Install documentation tools
+      run: |
+        pip install sphinx sphinx-rtd-theme
+        pip install fastapi
+        # Add other API documentation tools as needed
+
+    - name: Generate API documentation
+      run: |
+        # Generate API docs from Python code
+        if [ -d "python-pipeline/src" ]; then
+          sphinx-apidoc -f -o docs/api/python python-pipeline/src/
+        fi
+
+        # Generate frontend API docs if applicable
+        if [ -d "frontend/src" ]; then
+          # Add frontend API documentation generation
+          echo "Frontend API docs generation placeholder"
+        fi
+
+  # Update Documentation Index
+  update-docs-index:
+    runs-on: ubuntu-latest
+    needs: api-docs
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Generate documentation index
+      run: |
+        echo "# Documentation Index" > docs/README.md
+        echo "" >> docs/README.md
+        echo "This index provides an overview of all project documentation." >> docs/README.md
+        echo "" >> docs/README.md
+
+        # Add main documentation sections
+        echo "## 📚 Main Documentation" >> docs/README.md
+        if [ -f "README.md" ]; then
+          echo "- [Project Overview](../README.md)" >> docs/README.md
+        fi
+        if [ -f "CITATION.md" ]; then
+          echo "- [Citation Guidelines](../CITATION.md)" >> docs/README.md
+        fi
+        if [ -f "PRESS-KIT.md" ]; then
+          echo "- [Press Kit](../PRESS-KIT.md)" >> docs/README.md
+        fi
+
+        echo "" >> docs/README.md
+        echo "## 🏗️ Architecture Documentation" >> docs/README.md
+        find docs/technical -name "*.md" | sort | sed 's|docs/|- [Documentation](&)|' >> docs/README.md
+
+        echo "" >> docs/README.md
+        echo "## 📖 User Guides" >> docs/README.md
+        find docs/user -name "*.md" | sort | sed 's|docs/|- [Guide](&)|' >> docs/README.md
+
+        echo "" >> docs/README.md
+        echo "## 🛠️ Setup Guides" >> docs/README.md
+        find docs/setup -name "*.md" | sort | sed 's|docs/|- [Setup](&)|' >> docs/README.md
+
+        echo "" >> docs/README.md
+        echo "## 📋 Reference Documentation" >> docs/README.md
+        find docs/guides -name "*.md" | sort | sed 's|docs/|- [Guide](&)|' >> docs/README.md
+
+  # Validate Documentation Structure
+  docs-structure:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Validate documentation structure
+      run: |
+        echo "Validating documentation structure..."
+
+        # Check for required documentation files
+        required_files=("README.md" "CITATION.md" "PRESS-KIT.md" "docs/technical/architecture.md")
+        for file in "${required_files[@]}"; do
+          if [ ! -f "$file" ]; then
+            echo "❌ Missing required documentation: $file"
+            exit 1
+          else
+            echo "✅ Found: $file"
+          fi
+        done
+
+        # Check documentation organization
+        docs_dirs=("docs/technical" "docs/user" "docs/setup" "docs/guides")
+        for dir in "${docs_dirs[@]}"; do
+          if [ ! -d "$dir" ]; then
+            echo "❌ Missing documentation directory: $dir"
+            exit 1
+          else
+            echo "✅ Found directory: $dir"
+          fi
+        done
+
+  # Generate Documentation Coverage Report
+  docs-coverage:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Generate coverage report
+      run: |
+        echo "# Documentation Coverage Report" > docs-coverage.md
+        echo "" >> docs-coverage.md
+        echo "## File Coverage" >> docs-coverage.md
+
+        # Analyze source files for documentation
+        find . -name "*.py" -o -name "*.js" -o -name "*.jsx" | while read file; do
+          # Check if file has documentation
+          if grep -q "doc\|comment\|@param\|@return\|@description" "$file"; then
+            echo "✅ Documented: $file"
+          else
+            echo "❌ Undocumented: $file"
+          fi
+        done >> docs-coverage.md
+
+  # Deploy Documentation to GitHub Pages
+  deploy-docs:
+    runs-on: ubuntu-latest
+    needs: [docs-lint, update-docs-index, docs-structure]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Setup Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.9'
+
+    - name: Install MkDocs
+      run: |
+        pip install mkdocs mkdocs-material
+
+    - name: Configure Git for deployment
+      run: |
+        git config --local user.email "action@github.com"
+        git config --local user.name "GitHub Action"
+
+    - name: Deploy to GitHub Pages
+      run: |
+        # Build and deploy documentation
+        mkdocs build
+        # Add deployment commands here
+
+  # Check for Documentation Updates Needed
+  docs-health-check:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Check documentation freshness
+      run: |
+        echo "Checking documentation freshness..."
+
+        # Check if key documentation files are recent
+        find docs/ -name "*.md" -mtime +30 | while read file; do
+          echo "⚠️  Documentation may need updating: $file (older than 30 days)"
+        done
+
+        # Check for TODO comments in documentation
+        grep -r "TODO\|FIXME\|XXX" docs/ || echo "✅ No TODO items found in documentation"
+
+  # Success Notification
+  success:
+    runs-on: ubuntu-latest
+    needs: [docs-lint, api-docs, update-docs-index, docs-structure, docs-coverage]
+    if: always()
+
+    steps:
+    - name: Documentation workflow summary
+      run: |
+        echo "📚 Documentation workflow completed"
+        if [ "${{ needs.docs-lint.result }}" = "success" ]; then
+          echo "✅ Documentation linting passed"
+        fi
+        if [ "${{ needs.docs-structure.result }}" = "success" ]; then
+          echo "✅ Documentation structure is valid"
+        fi
+        if [ "${{ needs.docs-coverage.result }}" = "success" ]; then
+          echo "✅ Documentation coverage analysis completed"
+        fi
