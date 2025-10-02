@@ -1,0 +1,157 @@
+# Dependencies
+node_modules/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+env/
+venv/
+.venv/
+pip-log.txt
+pip-delete-this-directory.txt
+.tox
+.coverage
+.coverage.*
+.pytest_cache/
+nosetests.xml
+coverage.xml
+*.cover
+*.log
+.git
+.mypy_cache/
+.pytest_cache/
+.hypothesis
+
+# Environment variables
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# Project specific
+data/raw/*.tif
+data/raw/*.zip
+*.tmp
+temp/
+tmp/
+
+# Logs
+*.log
+logs/
+
+# Data exports (uncomment if you want to ignore large exports)
+# data/outputs/*.csv
+# data/outputs/*.geojson
+
+# Model artifacts
+data/models/*.pkl
+data/models/*.joblib
+data/models/*.h5
+data/models/*.pb
+data/models/*.onnx
+data/models/*.pt
+data/models/*.bin
+data/models/*.ckpt
+data/models/*/checkpoint
+data/models/*.tflite
+data/models/*.mlmodel
+*.h5
+*.pb
+*.onnx
+*.pt
+*.bin
+*.ckpt
+*.tflite
+*.mlmodel
+
+# Jupyter Notebook
+.ipynb_checkpoints/
+*.ipynb_checkpoints
+.jupyter/
+
+# Data Science specific
+*.hdfs
+*.parquet
+*.feather
+data/processed/*.parquet
+data/processed/*.feather
+data/processed/*.csv
+data/processed/*.geojson
+data/outputs/*.parquet
+data/outputs/*.feather
+
+# MLflow
+mlruns/
+mlflow/
+
+# TensorBoard
+runs/
+tensorboard_logs/
+
+# Additional Python
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# Node.js additional
+.npm/
+.yarn/
+.yarn-integrity
+.yarnrc.yml
+.pnp.*
+dist/
+build/
+.next/
+out/
+.nuxt/
+.vuepress/dist
+
+# Additional IDE
+*.sublime-project
+*.sublime-workspace
+.atom/
+.vscode/settings.json
+.vscode/launch.json
+.vscode/tasks.json
+
+# Cloud credentials (DANGER ZONE)
+.aws/
+*.pem
+*.key
+*.crt
+credentials.json
+.firebase/
+.firebase.json
+
+# Temporary files
+*.bak
+*.backup
+.swp
+.swo
+*~
+.lock
+.lock-wscript
+
+# Cache directories
+.cache/
+cache/
+.webpack/
