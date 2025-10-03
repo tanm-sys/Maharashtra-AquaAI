@@ -3,9 +3,73 @@
  * Handles loading of local GeoJSON and COG files with caching and offline support
  */
 
-// Data cache for performance optimization
+// Enhanced data cache for performance optimization
 const dataCache = new Map()
 const CACHE_DURATION = 1000 * 60 * 30 // 30 minutes
+
+// Cache statistics for monitoring
+let cacheStats = {
+  hits: 0,
+  misses: 0,
+  evictions: 0,
+  totalRequests: 0
+}
+
+// LRU cache implementation for better memory management
+class LRUCache {
+  constructor(maxSize = 100) {
+    this.maxSize = maxSize
+    this.cache = new Map()
+    this.accessOrder = new Set()
+  }
+
+  get(key) {
+    if (this.cache.has(key)) {
+      // Update access order
+      this.accessOrder.delete(key)
+      this.accessOrder.add(key)
+      cacheStats.hits++
+      return this.cache.get(key)
+    }
+    cacheStats.misses++
+    return null
+  }
+
+  set(key, value) {
+    if (this.cache.has(key)) {
+      this.accessOrder.delete(key)
+    } else if (this.cache.size >= this.maxSize) {
+      // Evict least recently used
+      const lruKey = this.accessOrder.values().next().value
+      this.cache.delete(lruKey)
+      this.accessOrder.delete(lruKey)
+      cacheStats.evictions++
+    }
+
+    this.cache.set(key, {
+      data: value,
+      timestamp: Date.now()
+    })
+    this.accessOrder.add(key)
+  }
+
+  clear() {
+    this.cache.clear()
+    this.accessOrder.clear()
+  }
+
+  size() {
+    return this.cache.size
+  }
+
+  getStats() {
+    return {
+      size: this.size(),
+      maxSize: this.maxSize,
+      hitRate: cacheStats.totalRequests > 0 ? cacheStats.hits / cacheStats.totalRequests : 0
+    }
+  }
+}
 
 // Configuration for data sources
 const DATA_SOURCES = {
@@ -50,12 +114,21 @@ const DATA_BASE_URL = './data'
 class DataLoader {
   constructor() {
     this.isOnline = navigator.onLine
-    this.cache = new Map()
+    this.cache = new LRUCache(150) // Increased cache size for better performance
     this.loadingPromises = new Map()
+    this.prefetchQueue = new Set()
+    this.batchRequests = new Map()
 
     // Listen for online/offline events
     window.addEventListener('online', this.handleOnline.bind(this))
     window.addEventListener('offline', this.handleOffline.bind(this))
+
+    // Memory pressure detection
+    if ('memory' in performance) {
+      this.memoryCheckInterval = setInterval(() => {
+        this.handleMemoryPressure()
+      }, 10000)
+    }
   }
 
   /**
@@ -73,6 +146,70 @@ class DataLoader {
   handleOffline() {
     this.isOnline = false
     console.log('DataLoader: Now offline, using cached data')
+  }
+
+  /**
+   * Handle memory pressure by clearing cache if needed
+   */
+  handleMemoryPressure() {
+    if (!performance.memory) return
+
+    const memoryUsage = performance.memory.usedJSHeapSize / performance.memory.jsHeapSizeLimit
+
+    if (memoryUsage > 0.8) { // Over 80% memory usage
+      console.log('DataLoader: High memory usage detected, clearing cache')
+      this.cache.clear()
+      // Force garbage collection if available
+      if (window.gc) {
+        window.gc()
+      }
+    }
+  }
+
+  /**
+   * Prefetch data for likely-to-be-needed datasets
+   */
+  async prefetchData(datasets = ['talukaBoundaries', 'recentFRIData']) {
+    const prefetchPromises = datasets.map(dataset => {
+      if (this.prefetchQueue.has(dataset)) return Promise.resolve()
+
+      this.prefetchQueue.add(dataset)
+      return this.loadData(DATA_SOURCES[dataset], null, { priority: 'low' })
+        .catch(error => {
+          console.warn(`Failed to prefetch ${dataset}:`, error)
+        })
+        .finally(() => {
+          this.prefetchQueue.delete(dataset)
+        })
+    })
+
+    await Promise.allSettled(prefetchPromises)
+  }
+
+  /**
+   * Batch multiple requests for the same time period
+   */
+  async batchLoadDataTypes(dataTypes, date) {
+    const batchKey = `batch_${date.toISOString().split('T')[0]}_${dataTypes.sort().join('_')}`
+
+    if (this.batchRequests.has(batchKey)) {
+      return this.batchRequests.get(batchKey)
+    }
+
+    const batchPromise = Promise.all(
+      dataTypes.map(dataType => this.loadCOGTiles(dataType, date))
+    ).then(results => {
+      const resultMap = {}
+      dataTypes.forEach((dataType, index) => {
+        resultMap[dataType] = results[index]
+      })
+      return resultMap
+    }).finally(() => {
+      this.batchRequests.delete(batchKey)
+    })
+
+    this.batchRequests.set(batchKey, batchPromise)
+    return batchPromise
   }
 
   /**
@@ -138,14 +275,16 @@ class DataLoader {
    * @returns {Promise<any>} - Loaded data
    */
   async loadData(source, customCacheKey = null, options = {}) {
-    const { forceRefresh = false, timeout = 10000 } = options
+    const { forceRefresh = false, timeout = 10000, priority = 'normal' } = options
     const cacheKey = customCacheKey || source.cacheKey
 
+    cacheStats.totalRequests++
+
     // Check cache first (unless force refresh)
-    if (!forceRefresh && this.cache.has(cacheKey)) {
+    if (!forceRefresh) {
       const cached = this.cache.get(cacheKey)
-      if (Date.now() - cached.timestamp < CACHE_DURATION) {
-        console.log(`DataLoader: Returning cached data for ${cacheKey}`)
+      if (cached && (Date.now() - cached.timestamp < CACHE_DURATION)) {
+        console.log(`DataLoader: Cache hit for ${cacheKey} (priority: ${priority})`)
         return cached.data
       }
     }
@@ -159,10 +298,13 @@ class DataLoader {
     // Create loading promise
     const loadingPromise = this.performLoad(source, timeout)
       .then(data => {
-        // Cache the result
+        // Cache the result with metadata
         this.cache.set(cacheKey, {
           data,
-          timestamp: Date.now()
+          timestamp: Date.now(),
+          size: this.estimateDataSize(data),
+          priority,
+          source: source.type
         })
         return data
       })
@@ -375,27 +517,47 @@ class DataLoader {
   }
 
   /**
-   * Get cache statistics
+   * Estimate data size for memory management
+   * @param {any} data - Data to estimate size for
+   * @returns {number} - Estimated size in bytes
+   */
+  estimateDataSize(data) {
+    try {
+      return new Blob([JSON.stringify(data)]).size
+    } catch (error) {
+      // Fallback estimation
+      return 1024 * 100 // Assume 100KB if estimation fails
+    }
+  }
+
+  /**
+   * Get enhanced cache statistics
    * @returns {Object} - Cache statistics
    */
   getCacheStats() {
     const now = Date.now()
     let validEntries = 0
     let expiredEntries = 0
+    let totalSize = 0
 
-    for (const [key, value] of this.cache.entries()) {
+    for (const [key, value] of this.cache.cache.entries()) {
       if (now - value.timestamp < CACHE_DURATION) {
         validEntries++
+        totalSize += value.size || 0
       } else {
         expiredEntries++
       }
     }
 
     return {
-      totalEntries: this.cache.size,
+      totalEntries: this.cache.size(),
       validEntries,
       expiredEntries,
-      isOnline: this.isOnline
+      totalSize,
+      hitRate: this.cache.getStats().hitRate,
+      isOnline: this.isOnline,
+      memoryUsage: totalSize / (1024 * 1024), // MB
+      ...cacheStats
     }
   }
 

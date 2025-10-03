@@ -181,62 +181,76 @@ const MapLibreMap = () => {
     }
   }, [mapStyle])
 
-  // Add/remove taluka boundaries layer
+  // Optimized layer management with diff-based updates
   useEffect(() => {
-    if (!map.current || !talukaData || !map.current.isStyleLoaded()) return
+    if (!map.current || !map.current.isStyleLoaded()) return
 
     const mapInstance = map.current
 
-    // Remove existing taluka layers
-    const existingLayers = mapInstance.getLayersOrder()
-    existingLayers.forEach(layer => {
-      if (layer.includes('taluka')) {
-        mapInstance.removeLayer(layer)
-      }
-    })
+    // Check if taluka source exists
+    const existingSource = mapInstance.getSource('taluka-data')
 
-    // Remove existing taluka sources
-    if (mapInstance.getSource('taluka-data')) {
-      mapInstance.removeSource('taluka-data')
+    if (existingSource && talukaData) {
+      // Update existing source data instead of recreating
+      existingSource.setData(talukaData)
+      console.log('MapLibreMap: Updated taluka data in existing source')
+    } else if (talukaData) {
+      // Create new source and layers only if they don't exist
+      if (mapInstance.getSource('taluka-data')) {
+        mapInstance.removeSource('taluka-data')
+      }
+
+      // Remove existing taluka layers if any
+      const layersToRemove = ['taluka-boundaries', 'taluka-fill']
+      layersToRemove.forEach(layerId => {
+        if (mapInstance.getLayer(layerId)) {
+          mapInstance.removeLayer(layerId)
+        }
+      })
+
+      // Add taluka boundaries source
+      mapInstance.addSource('taluka-data', {
+        type: 'geojson',
+        data: talukaData
+      })
+
+      // Add taluka boundaries layer
+      mapInstance.addLayer({
+        id: 'taluka-boundaries',
+        type: 'line',
+        source: 'taluka-data',
+        paint: {
+          'line-color': '#ffffff',
+          'line-width': 1,
+          'line-opacity': 0.8
+        }
+      })
+
+      // Add taluka fill layer for hover effects
+      mapInstance.addLayer({
+        id: 'taluka-fill',
+        type: 'fill',
+        source: 'taluka-data',
+        paint: {
+          'fill-opacity': 0
+        }
+      })
+
+      // Add hover effects (only add listeners once)
+      if (!mapInstance._talukaHoverListeners) {
+        mapInstance.on('mouseenter', 'taluka-fill', () => {
+          mapInstance.getCanvas().style.cursor = 'pointer'
+        })
+
+        mapInstance.on('mouseleave', 'taluka-fill', () => {
+          mapInstance.getCanvas().style.cursor = ''
+        })
+
+        mapInstance._talukaHoverListeners = true
+      }
+
+      console.log('MapLibreMap: Created new taluka layers')
     }
-
-    // Add taluka boundaries
-    mapInstance.addSource('taluka-data', {
-      type: 'geojson',
-      data: talukaData
-    })
-
-    // Add taluka boundaries layer
-    mapInstance.addLayer({
-      id: 'taluka-boundaries',
-      type: 'line',
-      source: 'taluka-data',
-      paint: {
-        'line-color': '#ffffff',
-        'line-width': 1,
-        'line-opacity': 0.8
-      }
-    })
-
-    // Add taluka fill layer for hover effects
-    mapInstance.addLayer({
-      id: 'taluka-fill',
-      type: 'fill',
-      source: 'taluka-data',
-      paint: {
-        'fill-opacity': 0
-      }
-    })
-
-    // Add hover effects
-    mapInstance.on('mouseenter', 'taluka-fill', () => {
-      mapInstance.getCanvas().style.cursor = 'pointer'
-    })
-
-    mapInstance.on('mouseleave', 'taluka-fill', () => {
-      mapInstance.getCanvas().style.cursor = ''
-    })
-
   }, [talukaData])
 
   // 3D Mode toggle handler

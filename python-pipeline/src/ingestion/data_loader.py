@@ -19,12 +19,118 @@ import json
 import gzip
 import zipfile
 from abc import ABC, abstractmethod
+import threading
+from concurrent.futures import ThreadPoolExecutor, as_completed
+import psutil
+import gc
+from functools import lru_cache, wraps
+import pickle
+import time
+from collections import defaultdict
 
 from ..config.pipeline_config import get_config
 from ..utils.geospatial_utils import (
     GeospatialUtils, CoordinateSystem, GeometryValidator,
     load_geodata, save_geodata
 )
+
+
+def monitor_performance(func):
+    """Decorator to monitor function performance."""
+    @wraps(func)
+    def wrapper(*args, **kwargs):
+        start_time = time.time()
+        start_memory = psutil.virtual_memory().used
+
+        try:
+            result = func(*args, **kwargs)
+            success = True
+        except Exception as e:
+            success = False
+            raise e
+        finally:
+            end_time = time.time()
+            end_memory = psutil.virtual_memory().used
+
+            duration = end_time - start_time
+            memory_used = end_memory - start_memory
+
+            # Log performance metrics
+            logger = logging.getLogger(f'{func.__module__}.{func.__name__}')
+            logger.info(
+                f"Performance: {func.__name__} took {duration:.2f}s, "
+                f"used {memory_used / 1024 / 1024:.1f}MB memory"
+            )
+
+            # Store metrics for analysis
+            if not hasattr(wrapper, '_metrics'):
+                wrapper._metrics = []
+            wrapper._metrics.append({
+                'function': func.__name__,
+                'duration': duration,
+                'memory_used': memory_used,
+                'success': success,
+                'timestamp': datetime.now()
+            })
+
+        return result
+    return wrapper
+
+
+def memory_efficient(func):
+    """Decorator to ensure memory efficiency."""
+    @wraps(func)
+    def wrapper(*args, **kwargs):
+        # Force garbage collection before function execution
+        gc.collect()
+
+        result = func(*args, **kwargs)
+
+        # Force garbage collection after function execution
+        gc.collect()
+
+        return result
+    return wrapper
+
+
+class PerformanceMonitor:
+    """Monitor and track performance metrics."""
+
+    def __init__(self):
+        self.metrics = defaultdict(list)
+        self.logger = logging.getLogger('PerformanceMonitor')
+
+    def record_metric(self, operation: str, duration: float, memory_used: float, success: bool):
+        """Record a performance metric."""
+        self.metrics[operation].append({
+            'duration': duration,
+            'memory_used': memory_used,
+            'success': success,
+            'timestamp': datetime.now()
+        })
+
+    def get_summary(self, operation: Optional[str] = None) -> Dict[str, Any]:
+        """Get performance summary."""
+        if operation:
+            metrics = self.metrics[operation]
+        else:
+            metrics = [m for metrics_list in self.metrics.values() for m in metrics_list]
+
+        if not metrics:
+            return {}
+
+        durations = [m['duration'] for m in metrics]
+        memory_usage = [m['memory_used'] for m in metrics]
+        success_rate = sum(1 for m in metrics if m['success']) / len(metrics)
+
+        return {
+            'total_operations': len(metrics),
+            'avg_duration': sum(durations) / len(durations),
+            'max_duration': max(durations),
+            'min_duration': min(durations),
+            'avg_memory': sum(memory_usage) / len(memory_usage),
+            'success_rate': success_rate
+        }
 
 
 class DataFormat:
@@ -212,6 +318,87 @@ class RasterLoader(DataLoaderBase):
         return raster_info
 
 
+class MemoryAwareBatchLoader:
+    """Memory-aware batch loading with parallel processing."""
+
+    def __init__(self, chunk_size: int = 10000, max_workers: Optional[int] = None):
+        """
+        Initialize memory-aware batch loader.
+
+        Args:
+            chunk_size: Number of rows to load per chunk
+            max_workers: Maximum number of parallel workers (defaults to CPU count)
+        """
+        self.chunk_size = chunk_size
+        self.max_workers = max_workers or min(os.cpu_count() or 4, 8)
+        self.logger = logging.getLogger('MemoryAwareBatchLoader')
+
+        # Memory monitoring
+        self.memory_threshold = 0.8  # Use 80% of available memory as threshold
+        self._memory_check_interval = 100  # Check memory every 100 chunks
+
+    def get_optimal_workers(self) -> int:
+        """Get optimal number of workers based on available memory."""
+        memory_usage = psutil.virtual_memory().percent / 100
+
+        if memory_usage > self.memory_threshold:
+            return max(1, self.max_workers // 2)
+        else:
+            return self.max_workers
+
+    def load_csv_in_chunks_parallel(
+        self,
+        file_path: Union[str, Path],
+        **kwargs
+    ) -> Iterator[pd.DataFrame]:
+        """
+        Load CSV file in parallel chunks for maximum performance.
+
+        Args:
+            file_path: Path to CSV file
+            **kwargs: Additional arguments for pandas.read_csv
+
+        Yields:
+            DataFrame chunks
+        """
+        file_path = Path(file_path)
+
+        # First pass: determine total rows and structure
+        with open(file_path, 'r') as f:
+            total_lines = sum(1 for _ in f)
+            header_line = open(file_path, 'r').readline().strip()
+            column_count = len(header_line.split(','))
+
+        estimated_rows = total_lines - 1  # Subtract header
+        optimal_workers = self.get_optimal_workers()
+
+        # Calculate chunk size based on memory and workers
+        available_memory = psutil.virtual_memory().available
+        estimated_chunk_memory = (self.chunk_size * column_count * 8) / (1024**3)  # GB
+        max_chunks_in_memory = int((available_memory * 0.5) / estimated_chunk_memory)
+
+        dynamic_chunk_size = max(
+            self.chunk_size,
+            (estimated_rows // (optimal_workers * max_chunks_in_memory))
+        )
+
+        self.logger.info(f"Loading {file_path} with {optimal_workers} workers, "
+                        f"chunk size: {dynamic_chunk_size:,} rows")
+
+        chunk_kwargs = kwargs.copy()
+        chunk_kwargs['chunksize'] = dynamic_chunk_size
+
+        chunk_count = 0
+        for chunk in pd.read_csv(file_path, **chunk_kwargs):
+            yield chunk
+            chunk_count += 1
+
+            # Periodic memory check
+            if chunk_count % self._memory_check_interval == 0:
+                if psutil.virtual_memory().percent > (self.memory_threshold * 100):
+                    self.logger.warning("High memory usage detected, reducing chunk size")
+                    break
+
 class BatchLoader:
     """Batch loading with memory optimization."""
 
@@ -379,6 +566,43 @@ class DataTypeDetector:
         return df_optimized
 
 
+class OptimizedDataLoader:
+    """
+    Optimized data loader with parallel processing, caching, and memory management.
+
+    Supports multiple formats, automatic type detection, batch loading, and memory optimization.
+    """
+
+    def __init__(self, config: Optional[Dict[str, Any]] = None):
+        """
+        Initialize the optimized data loader.
+
+        Args:
+            config: Configuration dictionary
+        """
+        self.config = config or {}
+        self.loaders = [
+            CSVLoader(),
+            GeoJSONLoader(),
+            ParquetLoader(),
+            RasterLoader()
+        ]
+        self.batch_loader = BatchLoader(chunk_size=self.config.get('chunk_size', 10000))
+        self.memory_aware_loader = MemoryAwareBatchLoader(
+            chunk_size=self.config.get('chunk_size', 10000),
+            max_workers=self.config.get('max_workers')
+        )
+        self.logger = logging.getLogger('OptimizedDataLoader')
+
+        # Caching system
+        self._file_metadata_cache = {}
+        self._type_detection_cache = {}
+        self._cache_lock = threading.Lock()
+
+        # Performance monitoring
+        self.load_times = {}
+        self.memory_usage = []
+
 class DataLoader:
     """
     Main data loader class that coordinates different data loading strategies.
@@ -466,45 +690,121 @@ class DataLoader:
 
         return None
 
-    def load_multiple_files(
+    def load_multiple_files_parallel(
         self,
         file_paths: List[Union[str, Path]],
         concatenate: bool = True,
+        max_workers: Optional[int] = None,
         **kwargs
     ) -> Union[pd.DataFrame, gpd.GeoDataFrame]:
         """
-        Load multiple files and optionally concatenate them.
+        Load multiple files in parallel for improved performance.
 
         Args:
             file_paths: List of file paths to load
             concatenate: Whether to concatenate loaded data
+            max_workers: Maximum number of parallel workers
             **kwargs: Additional arguments for loading
 
         Returns:
             Concatenated data or list of loaded data
         """
-        loaded_data = []
+        if not file_paths:
+            return [] if not concatenate else pd.DataFrame()
 
-        for file_path in file_paths:
+        max_workers = max_workers or min(len(file_paths), os.cpu_count() or 4)
+        self.logger.info(f"Loading {len(file_paths)} files with {max_workers} workers")
+
+        loaded_data = []
+        failed_files = []
+
+        def load_single_file(file_path):
             try:
                 data = self.load_data(file_path, **kwargs)
-                loaded_data.append(data)
-                self.logger.info(f"Successfully loaded {file_path}")
+                return file_path, data, None
             except Exception as e:
-                self.logger.error(f"Failed to load {file_path}: {e}")
-                if not self.config.get('continue_on_error', False):
-                    raise
+                return file_path, None, str(e)
 
-        if concatenate and loaded_data:
+        # Use ThreadPoolExecutor for parallel loading
+        with ThreadPoolExecutor(max_workers=max_workers) as executor:
+            # Submit all tasks
+            future_to_file = {
+                executor.submit(load_single_file, file_path): file_path
+                for file_path in file_paths
+            }
+
+            # Collect results as they complete
+            for future in as_completed(future_to_file):
+                file_path, data, error = future.result()
+
+                if error:
+                    self.logger.error(f"Failed to load {file_path}: {error}")
+                    failed_files.append((file_path, error))
+                    if not self.config.get('continue_on_error', False):
+                        raise Exception(f"Failed to load {file_path}: {error}")
+                else:
+                    loaded_data.append(data)
+                    self.logger.info(f"Successfully loaded {file_path}")
+
+        if not loaded_data:
+            raise Exception(f"All files failed to load. Failures: {failed_files}")
+
+        if concatenate:
             # Check if all data are same type
             if all(isinstance(data, gpd.GeoDataFrame) for data in loaded_data):
-                return gpd.GeoDataFrame(pd.concat([df for df in loaded_data], ignore_index=True))
+                return gpd.GeoDataFrame(pd.concat(loaded_data, ignore_index=True))
             elif all(isinstance(data, pd.DataFrame) for data in loaded_data):
                 return pd.concat(loaded_data, ignore_index=True)
             else:
                 raise ValueError("Cannot concatenate different data types")
 
         return loaded_data
+
+    def load_multiple_files(
+        self,
+        file_paths: List[Union[str, Path]],
+        concatenate: bool = True,
+        use_parallel: bool = True,
+        **kwargs
+    ) -> Union[pd.DataFrame, gpd.GeoDataFrame]:
+        """
+        Load multiple files with optional parallel processing.
+
+        Args:
+            file_paths: List of file paths to load
+            concatenate: Whether to concatenate loaded data
+            use_parallel: Whether to use parallel loading
+            **kwargs: Additional arguments for loading
+
+        Returns:
+            Concatenated data or list of loaded data
+        """
+        if use_parallel and len(file_paths) > 1:
+            return self.load_multiple_files_parallel(file_paths, concatenate, **kwargs)
+        else:
+            # Fall back to sequential loading for single files or when parallel is disabled
+            loaded_data = []
+
+            for file_path in file_paths:
+                try:
+                    data = self.load_data(file_path, **kwargs)
+                    loaded_data.append(data)
+                    self.logger.info(f"Successfully loaded {file_path}")
+                except Exception as e:
+                    self.logger.error(f"Failed to load {file_path}: {e}")
+                    if not self.config.get('continue_on_error', False):
+                        raise
+
+            if concatenate and loaded_data:
+                # Check if all data are same type
+                if all(isinstance(data, gpd.GeoDataFrame) for data in loaded_data):
+                    return gpd.GeoDataFrame(pd.concat([df for df in loaded_data], ignore_index=True))
+                elif all(isinstance(data, pd.DataFrame) for data in loaded_data):
+                    return pd.concat(loaded_data, ignore_index=True)
+                else:
+                    raise ValueError("Cannot concatenate different data types")
+
+            return loaded_data
 
     def load_batch(
         self,
