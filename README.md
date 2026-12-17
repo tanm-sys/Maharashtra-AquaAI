@@ -1,3 +1,9 @@
+![Maharashtra AquaAI · Regional groundwater monitoring](./docs/assets/readme-masthead.svg)
+
+A project for exploring groundwater conditions across Maharashtra. The architecture and setup notes are below.
+
+---
+
 <div align="center">
 
 # 🌊 Maharashtra-AquaAI
